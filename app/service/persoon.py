@@ -35,8 +35,9 @@ async def get_personen(
 
 
 async def create_persoon(db: AsyncSession, data) -> Persoon:
-    orgs = await _resolve_organisaties(db, data.get_organisatie_ids())
-    persoon = data.to_db_model(organisaties_orm=orgs)
+    resolved = await resolve_relations(db, data)
+    persoon = data.to_db_model()
+    apply_relations(persoon, resolved)
 
     db.add(persoon)
     try:
@@ -52,9 +53,10 @@ async def update_persoon(
     db: AsyncSession, data: PersoonUpdate,
 ) -> Persoon:
     persoon = current_resource.get()
-    orgs = await _resolve_organisaties(db, data.get_organisatie_ids())
+    resolved = await resolve_relations(db, data)
+    apply_relations(persoon, resolved)  # sets persoon.organisaties if provided
 
-    data.apply_to(persoon, organisaties_orm=orgs)
+    data.apply_to(persoon)  # scalar fields only
     try:
         await db.flush()
     except IntegrityError as exc:

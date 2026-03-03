@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, field_validator
 from app.enums import ZichtbaarheidEnum
 from app.schemas.mixins import get_system_fields
 from app.schemas.organisatie.response import OrganisatieRef
+from app.schemas.resolvable import ResolvableSchemaMixin, ResolvableRelation
 
 
 class _OrganisatieValidatorMixin:
@@ -22,19 +23,26 @@ class _OrganisatieValidatorMixin:
         return value
 
 
-class PersoonCreateAdmin(_OrganisatieValidatorMixin, BaseModel):
+class PersoonCreateAdmin(ResolvableSchemaMixin, _OrganisatieValidatorMixin, BaseModel):
     """Admin can set zichtbaarheid and attach organisaties on create."""
     voornaam: str = Field(max_length=120)
     organisaties: List[OrganisatieRef] | None = None
     zichtbaarheid: ZichtbaarheidEnum = ZichtbaarheidEnum.publiek
 
-    def to_db_model(self, organisaties_orm: list = None):
+    __relations__ = [
+        ResolvableRelation(
+            field_name="organisaties",
+            model=Organisatie,
+            extractor=lambda self: [ref.id for ref in self.organisaties] if self.organisaties else [],
+        )
+    ]
+
+    def to_db_model(self):
         from app.models.persoon import Persoon
 
         data = self.model_dump()
         data.pop("organisaties", None)
         persoon = Persoon(**data, **get_system_fields())
-        persoon.organisaties = organisaties_orm or []
         return persoon
 
     def get_organisatie_ids(self) -> List[int]:
@@ -47,7 +55,7 @@ class PersoonCreateBasic(BaseModel):
     """Basic user can only set voornaam. Zichtbaarheid defaults to publiek."""
     voornaam: str = Field(max_length=120)
 
-    def to_db_model(self, organisaties_orm: list = None):
+    def to_db_model(self):
         from app.models.persoon import Persoon
 
         persoon = Persoon(
@@ -55,7 +63,6 @@ class PersoonCreateBasic(BaseModel):
             zichtbaarheid=ZichtbaarheidEnum.publiek,
             **get_system_fields(),
         )
-        persoon.organisaties = organisaties_orm or []
         return persoon
 
     def get_organisatie_ids(self) -> List[int]:

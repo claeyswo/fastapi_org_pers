@@ -26,14 +26,20 @@ class PersoonUpdateAdmin(BaseModel):
             )
         return value
 
-    def apply_to(self, persoon, organisaties_orm: list = None) -> None:
+    __relations__ = [
+        ResolvableRelation(
+            field_name="organisaties",
+            model=Organisatie,
+            extractor=lambda self: [ref.id for ref in self.organisaties] if self.organisaties else [],
+        )
+    ]
+
+    def apply_to(self, persoon) -> None:
         provided = self.model_fields_set
         if "voornaam" in provided and self.voornaam is not None:
             persoon.voornaam = self.voornaam
         if "zichtbaarheid" in provided and self.zichtbaarheid is not None:
             persoon.zichtbaarheid = self.zichtbaarheid
-        if organisaties_orm is not None:
-            persoon.organisaties = organisaties_orm
         apply_system_fields(persoon)
 
     def get_organisatie_ids(self) -> List[int] | None:
